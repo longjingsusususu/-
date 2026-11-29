@@ -19,7 +19,7 @@ tcp-chatroom/
 ├── server.py         多线程 TCP 服务端（核心）
 ├── web_client.py     Web 网桥：HTTP/SSE <-> TCP，纯标准库
 ├── cli_client.py     命令行客户端（备用演示 / 调试）
-├── protocol.py       公共协议：JSON Lines 编解码、粘包处理、常量
+├── cloud_app.py      云端运行入口，网页端口读取 PORT 环境变量
 ├── db.py             SQLite 持久化：用户表 + 消息表（新）
 ├── ai_assistant.py   内置 AI 助手规则引擎（新）
 ├── run_demo.py       一键启动脚本
@@ -29,6 +29,8 @@ tcp-chatroom/
 ├── lan_test.py           一键局域网测试：自动检测IP、放行端口、打印分享网址、双人自测（新）
 ├── 一键局域网测试.bat    双击运行 lan_test.py（新）
 ├── test_smoke.py     自动化测试（6 组用例）
+├── test_privacy.py   私聊、历史记录和会话隔离检查
+├── test_frontend_isolation.js  前端会话隔离检查
 ├── static/
 │   ├── index.html    浏览器界面结构
 │   ├── style.css     界面样式（双主题）
@@ -80,15 +82,17 @@ python web_client.py --chat-host 127.0.0.1 --chat-port 8888 --port 8080
 python cli_client.py --user 小明
 ```
 
-所有启动脚本都带端口自动避让：若 8080 被 NI/LabVIEW 等软件占用，会自动换空闲端口并在窗口里打印实际网址，不会出现 `WinError 10013`。
+一键演示脚本会在默认端口被占用时选择空闲端口，请使用终端显示的实际地址。分开启动时，可以通过 `--port` 手动选择端口。改变 TCP 端口后，将同一个端口传给网桥的 `--chat-port`。
 
 ### 方式 C：跑测试
 
 ```bash
 python test_smoke.py
+python test_privacy.py
+node test_frontend_isolation.js
 ```
 
-预期输出：`Ran 6 tests ... OK`（登录/群聊/私聊、文件传输、Web 全链路、私聊去重、AI 助手、数据库历史）
+冒烟测试覆盖登录、群聊、私聊、文件传输、Web 网桥、私聊去重、本地问答和数据库历史。前端会话隔离测试需要 Node.js。
 
 ## 功能清单
 
@@ -135,4 +139,4 @@ Web 网桥额外事件：`disconnected`、`reconnected`、`file_ready`
 
 ## 环境要求
 
-Python 3.8+，仅使用标准库（`socket`、`threading`、`socketserver`、`http.server`、`sqlite3`，`tkinter` 不需要）。已在 Python 3.13 / Windows 下验证。无需 pip install 任何包，无需联网，无需 API Key（AI 助手是本地规则引擎）。
+Python 3.9+，仅使用标准库（`socket`、`threading`、`socketserver`、`http.server`、`sqlite3`）。本机演示无需安装第三方包、联网或配置 API Key，问答助手使用本地规则。
