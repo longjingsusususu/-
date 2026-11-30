@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#5b6ef5">
+  <title>网聊室 · 多线程 TCP 聊天室</title>
+  <link rel="stylesheet" href="/style.css?v=7">
+</head>
+<body>
+
+<!-- 背景光斑 -->
+<div class="ambient" aria-hidden="true">
+  <span class="orb orb-1"></span><span class="orb orb-2"></span><span class="orb orb-3"></span>
+  <span class="grid"></span>
+</div>
+
+<!-- 登录界面 -->
+<div id="login-screen" class="login-screen">
+  <div class="login-shell">
+
+    <section class="login-hero">
+      <div class="hero-badge"><span class="pulse-dot"></span> NETWORK COURSE DESIGN</div>
+      <h1>让每一次连接<br><em>都清晰可见</em></h1>
+      <p class="hero-desc">基于 TCP Socket 的多人实时聊天系统。群聊、私聊、文件传输与断线重连，全部在一个页面里完成。</p>
+
+      <div class="hero-network" aria-hidden="true">
+        <svg viewBox="0 0 420 200" fill="none">
+          <path class="net-line" d="M70 100 L170 50 L270 100 L170 150 Z" />
+          <path class="net-line" d="M170 50 L270 100 M270 100 L350 50 M270 100 L350 150" />
+          <circle class="net-node node-core" cx="170" cy="100" r="26" />
+          <circle class="net-node" cx="70" cy="100" r="13" />
+          <circle class="net-node" cx="270" cy="100" r="17" />
+          <circle class="net-node" cx="350" cy="50" r="11" />
+          <circle class="net-node" cx="350" cy="150" r="11" />
+          <circle class="net-packet" cx="170" cy="100" r="5" />
+          <text x="170" y="106" text-anchor="middle" class="net-label">TCP</text>
+        </svg>
+      </div>
+
+      <div class="hero-stats">
+        <div><b>4</b><span>核心模块</span></div>
+        <div><b>13+</b><span>消息类型</span></div>
+        <div><b>∞</b><span>在线用户</span></div>
+      </div>
+    </section>
+
+    <section class="login-card">
+      <div class="login-icon">💬</div>
+      <h2>欢迎回来</h2>
+      <p class="subtitle">输入昵称，加入聊天室</p>
+      <form id="login-form">
+        <label>你的昵称</label>
+        <div class="input-wrap"><span class="input-ico">👤</span>
+          <input id="login-user" type="text" maxlength="20" placeholder="例如：小明" required autofocus>
+        </div>
+
+        <div class="field-row" id="server-fields">
+          <div>
+            <label>服务器地址 <span class="auto-tag">自动配置</span></label>
+            <div class="input-wrap"><span class="input-ico">🌐</span>
+              <input id="login-host" type="text" value="127.0.0.1" required readonly>
+            </div>
+          </div>
+          <div class="port-field">
+            <label>端口</label>
+            <div class="input-wrap"><span class="input-ico">🔌</span>
+              <input id="login-port" type="number" value="8888" min="1" max="65535" required readonly>
+            </div>
+          </div>
+        </div>
+        <p class="auto-hint">🔒 服务器地址已自动识别，无需填写。手机上请勿改成 127.0.0.1（那代表手机自己）。</p>
+
+        <button type="submit" id="login-btn">进入聊天室 <span>→</span></button>
+        <p id="login-error" class="error-text"></p>
+      </form>
+      <div class="login-tips">
+        <span>多人在线</span><span>私聊</span><span>文件传输</span><span>断线重连</span>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- 主界面 -->
+<div id="app" class="app" hidden>
+  <header class="topbar">
+    <button id="menu-btn" class="icon-btn menu-btn" title="打开会话列表">☰</button>
+    <div class="brand"><span class="brand-icon">💬</span><span>网聊室</span>
+      <span class="brand-tag">TCP CHATROOM</span></div>
+    <div class="top-right">
+      <span class="me-badge"><span class="me-dot"></span><span id="me-name"></span></span>
+      <button id="theme-btn" class="icon-btn" title="切换主题">☾</button>
+      <button id="logout-btn" class="ghost-btn">退出</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-mobile-head">
+        <b>会话列表</b>
+        <button id="sidebar-close" class="icon-btn" title="关闭">✕</button>
+      </div>
+      <div class="side-section">
+        <p class="side-label">聊天频道</p>
+        <button id="room-all" class="room-item active">
+          <span class="room-avatar">#</span>
+          <span class="room-info"><b>群聊大厅</b><small>所有在线成员</small></span>
+          <span class="room-arrow">›</span>
+        </button>
+      </div>
+      <div class="side-section grow">
+        <p class="side-label">在线用户 <span id="online-count" class="count-pill">0</span></p>
+        <div id="user-list" class="user-list"></div>
+      </div>
+      <div class="side-actions">
+        <button id="history-btn" class="side-action">🕘 历史消息</button>
+      </div>
+      <div class="side-footer"><span class="footer-dot"></span> Socket / TCP / Multi-thread</div>
+    </aside>
+    <div id="sidebar-mask" class="sidebar-mask" hidden></div>
+
+    <section class="chat-panel">
+      <div class="chat-header">
+        <div class="chat-head-left">
+          <div id="chat-avatar" class="chat-avatar">#</div>
+          <div>
+            <h2 id="chat-title">群聊大厅</h2>
+            <p id="chat-hint">消息会广播给所有在线用户</p>
+          </div>
+        </div>
+        <div class="chat-head-right">
+          <button id="ask-ai-btn" class="ghost-btn ai-btn" title="向 AI 助手提问">🤖 问 AI</button>
+          <div id="conn-status" class="status-badge online"><span></span>已连接</div>
+        </div>
+      </div>
+
+      <div id="messages" class="messages">
+        <div class="welcome">
+          <div class="welcome-icon">👋</div>
+          <h3>欢迎来到网聊室</h3>
+          <p>选择用户私聊、点 🤖 问 AI、点 🕘 查历史、点 📎 发文件</p>
+        </div>
+      </div>
+
+      <div id="progress-box" class="progress-box" hidden>
+        <div class="progress-head"><span id="progress-label">正在发送文件…</span><span id="progress-pct">0%</span></div>
+        <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
+      </div>
+
+      <div class="composer">
+        <div class="toolbar">
+          <button id="emoji-btn" class="tool-btn" title="表情">😊</button>
+          <button id="file-btn" class="tool-btn" title="发送文件">📎</button>
+          <input id="file-input" type="file" hidden>
+          <span class="tool-hint">Enter 发送 · Shift+Enter 换行</span>
+        </div>
+        <div id="emoji-panel" class="emoji-panel" hidden></div>
+        <textarea id="input" rows="3" placeholder="说点什么…"></textarea>
+        <div class="send-row">
+          <span id="target-tip" class="target-tip">发送给：所有人</span>
+          <button id="send-btn" class="send-btn">发送 <span>➤</span></button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 历史消息抽屉 -->
+<div id="history-drawer" class="drawer" hidden>
+  <div class="drawer-mask" id="history-mask"></div>
+  <aside class="drawer-panel">
+    <div class="drawer-head">
+      <div><h3 id="history-title">历史消息</h3><p>来自 SQLite 数据库持久化存储</p></div>
+      <button id="history-close" class="icon-btn" title="关闭">✕</button>
+    </div>
+    <div class="drawer-tabs">
+      <button id="tab-all" class="drawer-tab active">群聊</button>
+      <button id="tab-private" class="drawer-tab">当前私聊</button>
+    </div>
+    <div id="history-list" class="history-list"></div>
+  </aside>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="/app.js?v=7"></script>
+</body>
+</html>
